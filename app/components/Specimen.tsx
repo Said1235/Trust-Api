@@ -55,7 +55,7 @@ export function Specimen() {
               </button>
             ))}
           </div>
-          <p className="review-text">{parts}</p>
+          <p className="review-text" translate="no" key={i}>{parts}</p>
           <div className="margin-note" aria-live="polite">
             {spans.length === 0 ? (
               <p>No indicator found. That is not a certificate that the review is genuine.</p>

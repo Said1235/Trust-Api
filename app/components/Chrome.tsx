@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Mark } from "./Mark";
 
 const LINKS = [
   ["/#how", "Product"],
@@ -18,7 +19,8 @@ export function Nav() {
     <nav className="nav" aria-label="Main">
       <div className="wrap">
         <Link className="logo" href="/">
-          Trust<mark>API</mark>
+          <Mark />
+          Trust API
         </Link>
         <ul>{items}</ul>
         <details className="menu">

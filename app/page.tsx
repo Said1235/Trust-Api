@@ -2,6 +2,7 @@ import Link from "next/link";
 import { publicBaseUrl } from "@/lib/server/env";
 import { Footer, Nav } from "./components/Chrome";
 import { Lifecycle } from "./components/Lifecycle";
+import { LiveConsole } from "./components/LiveConsole";
 import { Playground } from "./components/Playground";
 import { Specimen } from "./components/Specimen";
 
@@ -51,8 +52,12 @@ export default function Home() {
 
         <section id="try">
           <div className="wrap">
-            <h2>Build your first request</h2>
+            <div className="section-head">
+              <h2>Run the flow, step by step</h2>
+              <p className="lead">The same five requests your code will make.</p>
+            </div>
             <Playground baseUrl={baseUrl} />
+            <LiveConsole />
           </div>
         </section>
 

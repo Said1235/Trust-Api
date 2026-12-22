@@ -16,8 +16,6 @@ const csp = [
 
 const config = {
   poweredByHeader: false,
-  // Read from disk at request time, so it must travel with the serverless function.
-  outputFileTracingIncludes: { "/v1/openapi.yaml": ["./openapi/openapi.yaml"] },
   async headers() {
     return [
       {

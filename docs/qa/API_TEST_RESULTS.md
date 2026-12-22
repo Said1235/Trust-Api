@@ -6,7 +6,7 @@
 |---|---|
 | `npm run lint` | clean |
 | `npm run typecheck` | clean |
-| `npm test` | 66 passed, 5 files |
+| `npm test` | 69 passed, 5 files |
 | `npm run openapi:lint` | valid |
 | `npm run build` | success |
 | `npm audit --omit=dev` | 0 vulnerabilities |

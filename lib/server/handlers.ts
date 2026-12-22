@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { verifyRecordIntegrity } from "../contract/evidence";
 import type { Policy } from "../contract/types";
 import type { Finality } from "../genlayer/chain";
@@ -85,11 +83,6 @@ export const policy = route({ name: "GET /v1/policy", auth: null, bucket: "publi
     headers: { "cache-control": "public, max-age=300" },
   };
 });
-
-export const openapi = route({ name: "GET /v1/openapi.yaml", auth: null, bucket: "public" }, async () => ({
-  body: readFileSync(join(process.cwd(), "openapi", "openapi.yaml"), "utf8"),
-  headers: { "content-type": "application/yaml; charset=utf-8" },
-}));
 
 export const createReview = route({ name: "POST /v1/reviews", auth: "reviews:write", bucket: "write" }, async (ctx) => {
   const { services, req } = ctx;

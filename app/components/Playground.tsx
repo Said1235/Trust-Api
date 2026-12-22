@@ -1,114 +1,173 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { byteCount, charCount, validateSubmission } from "@/lib/contract/validate";
+import { Code } from "./Code";
 import { CopyButton } from "./CopyButton";
+import { LANGS, NODES, request, response, SAMPLE, STEPS, TRACK_STATES, type Lang } from "./flow";
 
-const LANGS = ["cURL", "JavaScript", "Python"] as const;
+type Phase = "idle" | "sending" | "done";
 
-function snippet(lang: (typeof LANGS)[number], base: string, body: Record<string, string>) {
-  const json = JSON.stringify(body, null, 2);
-  if (lang === "cURL") {
-    return `curl -X POST ${base}/v1/reviews \\
-  -H "Authorization: Bearer $TRUST_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -H "Idempotency-Key: $(uuidgen)" \\
-  -d '${json.replace(/'/g, "'\\''")}'`;
-  }
-  if (lang === "JavaScript") {
-    return `const res = await fetch("${base}/v1/reviews", {
-  method: "POST",
-  headers: {
-    Authorization: \`Bearer \${process.env.TRUST_API_KEY}\`,
-    "Content-Type": "application/json",
-    "Idempotency-Key": crypto.randomUUID(),
-  },
-  body: JSON.stringify(${json.replace(/\n/g, "\n  ")}),
-});
-const { operation, unsigned_transaction } = await res.json();`;
-  }
-  return `import os, uuid, requests
-
-res = requests.post(
-    "${base}/v1/reviews",
-    headers={
-        "Authorization": f"Bearer {os.environ['TRUST_API_KEY']}",
-        "Idempotency-Key": str(uuid.uuid4()),
-    },
-    json=${json.replace(/\n/g, "\n    ")},
-)
-prepared = res.json()`;
-}
-
+/** Walks through the real request sequence with example data. It never calls a write endpoint. */
 export function Playground({ baseUrl }: { baseUrl: string }) {
-  const [lang, setLang] = useState<(typeof LANGS)[number]>("cURL");
-  const [owner, setOwner] = useState("0x1111111111111111111111111111111111111111");
-  const [subject, setSubject] = useState("Acme blender");
-  const [text, setText] = useState("Blends well. Use code SAVE20 at www.example.com before Friday!");
-  const [live, setLive] = useState<string>("");
+  const [i, setI] = useState(0);
+  const [lang, setLang] = useState<Lang>("cURL");
+  const [input, setInput] = useState(SAMPLE);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [hop, setHop] = useState(0);
+  const [track, setTrack] = useState(TRACK_STATES[0]);
+  const timers = useRef<number[]>([]);
 
-  const errors = validateSubmission({ subject, text, nonce: "auto" });
-  const ownerError = /^0x[0-9a-fA-F]{40}$/.test(owner) ? "" : "An address is 0x followed by 40 hex characters.";
-  const code = snippet(lang, baseUrl, { owner, subject, text });
+  const step = STEPS[i];
+  const errors = validateSubmission({ subject: input.subject, text: input.text, nonce: "auto" });
+  const ownerError = /^0x[0-9a-fA-F]{40}$/.test(input.owner) ? "" : "An address is 0x followed by 40 hex characters.";
+  const invalid = !!(ownerError || errors.subject || errors.text);
+  const code = request(step.id, lang, baseUrl, input);
 
-  async function read(path: string) {
-    setLive(`GET ${path}\n\nLoading…`);
-    try {
-      const res = await fetch(path, { cache: "no-store" });
-      setLive(`GET ${path}\nHTTP ${res.status}\n\n${JSON.stringify(await res.json(), null, 2)}`);
-    } catch {
-      setLive(`GET ${path}\n\nThe server did not answer. Check that it is running and try again.`);
+  const stop = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
+  useEffect(() => stop, []);
+
+  function choose(n: number) {
+    stop();
+    setI(n);
+    setPhase("idle");
+    setHop(0);
+  }
+
+  function send() {
+    stop();
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const later = (ms: number, run: () => void) => timers.current.push(window.setTimeout(run, still ? 0 : ms));
+    setPhase("sending");
+    setHop(0);
+    setTrack(TRACK_STATES[0]);
+    for (let n = 1; n <= step.reach; n++) later(n * 450 - 400, () => setHop(n));
+    const arrived = step.reach * 450 + 300;
+    if (step.id === "track") {
+      later(arrived, () => setPhase("done"));
+      TRACK_STATES.forEach((state, n) => later(arrived + n * 1400, () => setTrack(state)));
+    } else {
+      later(arrived, () => {
+        setPhase("done");
+        setHop(0);
+      });
     }
   }
 
+  const voting = step.id === "track" && phase !== "idle" && track !== "accepted" && track !== "finalized";
+  const voted = step.id === "track" && !voting && phase === "done";
+  const edited = input.text !== SAMPLE.text || input.subject !== SAMPLE.subject || input.owner !== SAMPLE.owner;
+  const body = JSON.stringify(response(step.id, baseUrl, track), null, 2);
+  const left = (n: number) => `calc(${12.5 + n * 25}%)`;
+
   return (
     <>
-      <div className="builder">
+      <div className="flow">
+        <ol className="flow-steps" aria-label="Request sequence">
+          {STEPS.map((s, n) => (
+            <li key={s.id}>
+              <button type="button" aria-pressed={n === i} onClick={() => choose(n)}>
+                <b>{n + 1}</b>
+                {s.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        <div className="pipe" aria-hidden="true">
+          <ol>
+            {NODES.map((name, n) => (
+              <li key={name} className={phase !== "idle" && n <= (phase === "done" ? step.reach : hop) ? "on" : ""}>
+                {name}
+                {n === 3 && (
+                  <span className={`voters${voting ? " busy" : voted ? " done" : ""}`}>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                )}
+              </li>
+            ))}
+            {phase === "sending" && <span className="packet" style={{ left: left(hop) }} />}
+          </ol>
+        </div>
+        <p className="flow-note">{step.note}</p>
+
+        <div className="flow-body">
+          <div>
+            <div className="pane-head">
+              <div className="tabs dark" role="group" aria-label="Language">
+                {LANGS.map((l) => (
+                  <button key={l} type="button" aria-pressed={l === lang} onClick={() => setLang(l)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <CopyButton text={code} />
+            </div>
+            <Code key={`${step.id}-${lang}`} text={code} label="Request" reveal />
+          </div>
+          <div aria-live="polite">
+            <div className="pane-head">
+              {phase === "done" ? (
+                <span className={`status${voting ? " wait" : ""}`}>{step.id === "track" ? track : step.status}</span>
+              ) : (
+                <span>Simulated response</span>
+              )}
+              <button type="button" className="send" onClick={send} disabled={invalid || phase === "sending"}>
+                {phase === "sending" ? "Sending…" : phase === "done" ? "Send again" : "Send example"}
+              </button>
+            </div>
+            {phase === "done" ? (
+              <Code key={`${step.id}-${track}`} text={body} label="Simulated response" reveal />
+            ) : (
+              <div className="response-empty">
+                {phase === "sending" ? <span className="spinner" /> : null}
+                <span>{phase === "sending" ? "Following the request" : "Press Send example to watch this request run."}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {step.id === "read" && phase === "done" && (
+          <div className="flow-result">
+            <p className="review-text" translate="no">
+              Blends well. <mark>Use code SAVE20 at www.example.com</mark> before Friday!
+            </p>
+            <p>
+              {edited
+                ? "This simulated result is for the example review. Nothing on this page analyzes your text."
+                : "PROMOTIONAL_CONTENT, characters 13 to 47."}
+            </p>
+          </div>
+        )}
+      </div>
+      <p className="caption">A simulation with example data. Nothing is sent and nothing is written on the network.</p>
+
+      <details className="flow-edit">
+        <summary>Edit the registration request</summary>
         <form onSubmit={(e) => e.preventDefault()}>
           <label className="field">
             Owner address
-            <input value={owner} onChange={(e) => setOwner(e.target.value)} aria-invalid={!!ownerError} spellCheck={false} />
+            <input value={input.owner} onChange={(e) => setInput({ ...input, owner: e.target.value })} aria-invalid={!!ownerError} spellCheck={false} />
             <small className={ownerError ? "bad" : ""}>{ownerError || "The wallet that will sign. It owns the record."}</small>
           </label>
           <label className="field">
             Subject
-            <input value={subject} onChange={(e) => setSubject(e.target.value)} aria-invalid={!!errors.subject} />
-            {errors.subject && <small className="bad">{errors.subject}</small>}
+            <input value={input.subject} onChange={(e) => setInput({ ...input, subject: e.target.value })} aria-invalid={!!errors.subject} />
+            <small className={errors.subject ? "bad" : ""}>{errors.subject ?? "What is being reviewed."}</small>
           </label>
-          <label className="field">
+          <label className="field wide">
             Review text
-            <textarea value={text} onChange={(e) => setText(e.target.value)} aria-invalid={!!errors.text} />
+            <textarea value={input.text} onChange={(e) => setInput({ ...input, text: e.target.value })} aria-invalid={!!errors.text} />
             <small className={errors.text ? "bad" : ""}>
-              {errors.text ?? `${charCount(text)} of 2000 characters, ${byteCount(text)} of 4000 bytes`}
+              {errors.text ?? `${charCount(input.text)} of 2000 characters, ${byteCount(input.text)} of 4000 bytes`}
             </small>
           </label>
-          <p className="caption">
-            This builds a request and checks it against the contract&apos;s limits. Nothing is sent: a public page never
-            submits a transaction.
-          </p>
         </form>
-        <div className="codeblock">
-          <header>
-            <div className="tabs" role="group" aria-label="Language">
-              {LANGS.map((l) => (
-                <button key={l} type="button" aria-pressed={l === lang} onClick={() => setLang(l)}>
-                  {l}
-                </button>
-              ))}
-            </div>
-            <CopyButton text={code} />
-          </header>
-          <pre tabIndex={0}>{code}</pre>
-        </div>
-      </div>
-      <div className="actions">
-        <button type="button" className="btn" onClick={() => read("/v1/policy")}>Read the live policy</button>
-        <button type="button" className="btn" onClick={() => read("/v1/health")}>Check service health</button>
-      </div>
-      {live && (
-        <div className="codeblock" style={{ marginTop: 16 }} aria-live="polite">
-          <pre tabIndex={0}>{live}</pre>
-        </div>
-      )}
+      </details>
     </>
   );
 }
