@@ -22,7 +22,7 @@ export default function Home() {
               Intelligent Contract marks what it found and quotes it, character for character.
             </p>
             <div className="actions">
-              <Link className="btn primary" href="/docs/authentication#get-a-key">Get an API key</Link>
+              <Link className="btn primary" href="/keys">Get an API key</Link>
               <Link className="btn" href="/docs/quickstart">Read the docs</Link>
             </div>
             <Specimen />
@@ -109,7 +109,7 @@ export default function Home() {
           <div className="wrap">
             <h2>Start building with Trust API.</h2>
             <div className="actions">
-              <Link className="btn primary" href="/docs/authentication#get-a-key">Get an API key</Link>
+              <Link className="btn primary" href="/keys">Get an API key</Link>
               <Link className="btn" href="/docs">Documentation</Link>
               <Link className="btn" href="/reference">API reference</Link>
             </div>

@@ -268,6 +268,35 @@ paths:
         "422": { $ref: "#/components/responses/Unprocessable" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Upstream" }
+  /v1/keys:
+    post:
+      tags: [Account]
+      operationId: createApiKey
+      summary: Create an API key
+      description: |
+        No key needed. The key is returned once, lasts 30 days and has both scopes. Limited to 5 per address per day.
+        The server operator can turn this off.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 60, example: my app }
+      responses:
+        "201":
+          description: Key created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedKey" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/MediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /v1/usage:
     get:
       tags: [Account]
@@ -287,7 +316,7 @@ components:
     apiKey:
       type: http
       scheme: bearer
-      description: "`Authorization: Bearer ta_test_...`. Keys are issued by the server operator."
+      description: "`Authorization: Bearer ta_test_...`. Create one with `POST /v1/keys`."
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -342,6 +371,21 @@ components:
       content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
     Upstream: { description: upstream_unavailable. Safe to retry reads and preparations., content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
   schemas:
+    CreatedKey:
+      type: object
+      required: [key, id, scopes, expires_at, limits, notice]
+      properties:
+        key: { type: string }
+        id: { type: string }
+        scopes: { type: array, items: { type: string } }
+        expires_at: { type: string, format: date-time }
+        limits:
+          type: object
+          required: [read_per_minute, write_per_minute]
+          properties:
+            read_per_minute: { type: integer }
+            write_per_minute: { type: integer }
+        notice: { type: string }
     Problem:
       type: object
       description: RFC 9457 problem details.

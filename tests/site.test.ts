@@ -16,7 +16,7 @@ const headings = (slug: string) =>
 function resolves(href: string) {
   const [path, anchor] = href.split("#");
   if (path === "/") return !anchor || readFileSync("app/page.tsx", "utf8").includes(`id="${anchor}"`);
-  if (path === "/reference") return existsSync("app/reference/page.tsx");
+  if (path === "/reference" || path === "/keys") return existsSync(`app${path}/page.tsx`);
   const slug = path === "/docs" ? "introduction" : /^\/docs\/([a-z-]+)$/.exec(path)?.[1];
   if (!slug || !DOCS.some(([s]) => s === slug)) return false;
   return !anchor || headings(slug).includes(anchor);

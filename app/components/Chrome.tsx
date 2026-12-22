@@ -6,7 +6,7 @@ const LINKS = [
   ["/#features", "Features"],
   ["/docs", "Documentation"],
   ["/reference", "API reference"],
-  ["/docs/authentication#get-a-key", "Get an API key"],
+  ["/keys", "Get an API key"],
 ] as const;
 
 export function Nav() {

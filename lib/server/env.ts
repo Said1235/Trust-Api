@@ -15,6 +15,7 @@ export interface Env {
   rate: { read: number; write: number; public: number };
   idempotencyTtlSeconds: number;
   logLevel: "info" | "error" | "silent";
+  selfServeKeys: boolean;
 }
 
 export const STUDIO_CHAIN_ID = 61999;
@@ -106,5 +107,6 @@ export function loadEnv(source: Source = process.env): Env {
     },
     idempotencyTtlSeconds: positive("IDEMPOTENCY_TTL_SECONDS", source.IDEMPOTENCY_TTL_SECONDS, 86_400),
     logLevel,
+    selfServeKeys: source.SELF_SERVE_KEYS !== "false",
   };
 }

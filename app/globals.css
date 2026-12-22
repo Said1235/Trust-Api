@@ -238,3 +238,13 @@ footer.site ul { display: flex; flex-wrap: wrap; gap: 20px; list-style: none; }
 }
 
 .reference { --scalar-font: var(--body); --scalar-font-code: var(--code); --scalar-custom-header-height: 64px; }
+
+.keys { max-width: 760px; padding-block: 64px 96px; }
+.keys h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); margin-bottom: 14px; }
+.keys h2 { font-size: 1.4rem; margin: 40px 0 8px; }
+.keys .codeblock { margin-block: 14px; }
+.keys pre { font: 400 0.85rem/1.8 var(--code); padding: 16px 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.key-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 32px; }
+.key-form label { display: grid; gap: 6px; flex: 1 1 260px; font-weight: 600; }
+.key-form input { font: 400 1rem var(--body); padding: 11px 12px; border: 1px solid var(--ink); border-radius: 4px; background: var(--sheet); color: var(--ink); }
+.key-error { margin-top: 16px; color: #a11a2e; font-weight: 600; }

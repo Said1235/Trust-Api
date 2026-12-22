@@ -156,3 +156,28 @@ describe("documentation stays in step with the code", () => {
     for (const [slug] of DOCS) expect(readFileSync(`content/docs/${slug}.md`, "utf8")).toMatch(/^# /);
   });
 });
+
+describe("self-service API keys", () => {
+  const make = (body: unknown = { name: "steward" }) => call("createApiKey", { body });
+
+  it("issues a working key once and stores no plaintext", async () => {
+    const res = await make();
+    expect(res.status).toBe(201);
+    expect(res.body.scopes).toEqual(["reviews:read", "reviews:write"]);
+    matches("CreatedKey", res.body);
+    expect((await call("readUsage", { key: res.body.key })).status).toBe(200);
+    expect(JSON.stringify(await t.db.all("SELECT * FROM api_keys"))).not.toContain(res.body.key);
+  });
+
+  it("caps keys per address per day and can be turned off", async () => {
+    for (let i = 0; i < 5; i++) expect((await make()).status).toBe(201);
+    expect((await make()).body.code).toBe("rate_limit_exceeded");
+    t.env.selfServeKeys = false;
+    expect((await make()).status).toBe(404);
+    t.env.selfServeKeys = true;
+  });
+
+  it("rejects a name that is not short text", async () => {
+    expect((await make({ name: "x".repeat(61) })).status).toBe(422);
+  });
+});

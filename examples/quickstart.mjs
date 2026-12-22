@@ -2,23 +2,26 @@
  * Trust API quickstart: register a review, evaluate it, read the findings.
  *
  *   npm install viem
- *   TRUST_API_KEY=ta_test_... OWNER_PRIVATE_KEY=0x... node quickstart.mjs
+ *   node quickstart.mjs https://your-app.vercel.app ta_live_...
  *
- * OWNER_PRIVATE_KEY stays on your machine: it signs locally and is never sent anywhere.
- * Use a throwaway key funded with Studio test GEN. The review text becomes public and permanent.
+ * The URL and key can also come from TRUST_API_URL and TRUST_API_KEY. The wallet key that signs stays on
+ * your machine: set OWNER_PRIVATE_KEY, or a throwaway one is generated for this run.
+ * The review text becomes public and permanent.
  */
 import { randomUUID } from "node:crypto";
-import { privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-const API = process.env.TRUST_API_URL ?? "http://localhost:3000";
-const account = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY);
+const API = (process.argv[2] ?? process.env.TRUST_API_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+const KEY = process.argv[3] ?? process.env.TRUST_API_KEY;
+if (!KEY) throw new Error("Pass your API key: node quickstart.mjs <url> <key>");
+const account = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY ?? generatePrivateKey());
 
 async function api(path, { method = "GET", body, headers = {} } = {}) {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(`${API}${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${process.env.TRUST_API_KEY}`,
+        authorization: `Bearer ${KEY}`,
         ...(body ? { "content-type": "application/json" } : {}),
         ...headers,
       },

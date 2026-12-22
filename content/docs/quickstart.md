@@ -3,7 +3,7 @@
 ## 1. Get what you need
 
 - An [API key](/docs/authentication#get-a-key).
-- A **throwaway** private key for Studio, holding test GEN. It stays on your machine.
+- A **throwaway** private key for Studio. A freshly generated one works, with no funds. It stays on your machine.
 
 ```bash
 export TRUST_API_URL=http://localhost:3000

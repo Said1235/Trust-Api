@@ -8,7 +8,13 @@ Authorization: Bearer ta_test_3f9a1c0b7d2e_...
 
 ## Get a key
 
-There is no self-service sign-up and no account dashboard. Keys are issued by whoever runs the server:
+[Create a key on this site](/keys), or from your code:
+
+```bash
+curl -X POST $TRUST_API_URL/v1/keys -H "Content-Type: application/json" -d '{"name":"my app"}'
+```
+
+These keys last 30 days, have both scopes, and each address can create 5 per day. Whoever runs the server can turn this off with `SELF_SERVE_KEYS=false`, and can issue keys with other limits from the command line:
 
 ```bash
 npm run keys -- create --name "my app"

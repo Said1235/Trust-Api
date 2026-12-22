@@ -2,7 +2,9 @@ import { verifyRecordIntegrity } from "../contract/evidence";
 import type { Policy } from "../contract/types";
 import type { Finality } from "../genlayer/chain";
 import { ApiError } from "./errors";
-import { route } from "./http";
+import { clientIp, route } from "./http";
+import { createKey, SCOPES } from "./keys";
+import { consume } from "./ratelimit";
 import { idempotent } from "./idempotency";
 import {
   checkRegisterInput,
@@ -231,6 +233,42 @@ export const readUsage = route({ name: "GET /v1/usage", auth: "any", bucket: "re
       },
       limits: { read_per_minute: k.rateRead ?? services.env.rate.read, write_per_minute: k.rateWrite ?? services.env.rate.write },
       usage: rows.map((r) => ({ day: String(r.day), route: String(r.route), requests: Number(r.requests), errors: Number(r.errors) })),
+    },
+  };
+});
+
+const SELF_SERVE = { days: 30, perAddressPerDay: 5, totalPerDay: 200, readPerMinute: 30, writePerMinute: 10 };
+
+/** Public sign-up for this development network. SELF_SERVE_KEYS=false turns it off. */
+export const createApiKey = route({ name: "POST /v1/keys", auth: null, bucket: "public" }, async ({ req, services, json }) => {
+  const { env, db } = services;
+  if (!env.selfServeKeys) throw new ApiError("not_found", "Self-service keys are turned off on this server.");
+  const body = await json();
+  const name = typeof body.name === "string" ? body.name.trim() : body.name === undefined ? "" : null;
+  if (name === null || name.length > 60) {
+    throw new ApiError("validation_failed", "Check the request body.", {
+      errors: [{ field: "name", message: "Text of at most 60 characters." }],
+    });
+  }
+  await consume(db, `signup:${clientIp(services, req)}`, SELF_SERVE.perAddressPerDay, services.now(), 86_400);
+  await consume(db, "signup:all", SELF_SERVE.totalPerDay, services.now(), 86_400);
+  const { raw, key } = await createKey(db, env.pepper, {
+    name: `self-serve: ${name || "unnamed"}`,
+    environment: env.keyEnvironment,
+    scopes: [...SCOPES],
+    expiresAt: new Date(services.now() + SELF_SERVE.days * 86_400_000),
+    rateRead: SELF_SERVE.readPerMinute,
+    rateWrite: SELF_SERVE.writePerMinute,
+  });
+  return {
+    status: 201,
+    body: {
+      key: raw,
+      id: key.id,
+      scopes: key.scopes,
+      expires_at: key.expiresAt,
+      limits: { read_per_minute: SELF_SERVE.readPerMinute, write_per_minute: SELF_SERVE.writePerMinute },
+      notice: "Shown once. Store it now; the server keeps only a hash.",
     },
   };
 });
