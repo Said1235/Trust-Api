@@ -1,0 +1,17 @@
+export const DOCS = [
+  ["introduction", "Introduction"],
+  ["quickstart", "Quickstart"],
+  ["authentication", "Authentication"],
+  ["signing", "Signing transactions"],
+  ["reviews", "Register a review"],
+  ["evaluation", "AI evaluation"],
+  ["results", "Results and evidence"],
+  ["operations", "Operations"],
+  ["idempotency", "Idempotency"],
+  ["errors", "Errors"],
+  ["rate-limits", "Rate limits"],
+  ["webhooks", "Webhooks"],
+  ["examples", "SDKs and examples"],
+  ["versioning", "Versioning"],
+  ["limitations", "Limitations"],
+] as const;

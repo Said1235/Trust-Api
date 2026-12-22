@@ -1,0 +1,556 @@
+openapi: 3.1.0
+info:
+  title: Trust API
+  version: "1.0.0"
+  summary: Review examination backed by the ReviewGuard Intelligent Contract on GenLayer Studio.
+  description: |
+    Results are textual indicators under a fixed policy. They are **not** proof that a review is fake or
+    authentic, that a purchase happened, who wrote it, or that accounts are related.
+
+    **Writes are signed by you.** The API prepares a transaction, you sign it with the record owner's key on
+    your own machine, and the API verifies, relays and tracks it. The API never receives a private key.
+
+    1. `POST /v1/reviews` returns `unsigned_transaction`.
+    2. Sign it, then `POST /v1/operations/{operationId}/submit`.
+    3. Poll `GET /v1/operations/{operationId}` until `finalized`.
+    4. `POST /v1/reviews/{reviewId}/evaluations`, sign, submit and poll again.
+    5. `GET /v1/reviews/{reviewId}` returns the findings.
+
+    `reviewId` is the contract's own record key, `<owner address>:<nonce>`; this is also the dossier lookup.
+
+    Operation status: `awaiting_signature` → `submitting` → `submitted` → `pending_decision` → `accepted`
+    (provisional) → `finalized`. Failures: `execution_failed`, `undetermined`, `canceled`, `expired`.
+    `submission_unknown` means the network did not confirm receipt: poll, or resubmit the same signed bytes.
+
+    GenLayer Studio is a development network. Its state can be reset. Webhooks are not available.
+  license:
+    name: No license specified
+    identifier: LicenseRef-Unspecified
+servers:
+  - url: http://localhost:3000
+    description: Local server
+  - url: "{baseUrl}"
+    description: Your deployment
+    variables:
+      baseUrl:
+        default: https://trust-api.example.com
+security:
+  - apiKey: []
+tags:
+  - name: Service
+    description: Public information about the server and the policy.
+  - name: Reviews
+    description: Register, evaluate and read review records.
+  - name: Operations
+    description: Sign, submit and track transactions.
+  - name: Account
+    description: Your API key and its usage.
+paths:
+  /v1:
+    get:
+      tags: [Service]
+      operationId: getService
+      summary: Service information
+      security: []
+      responses:
+        "200":
+          description: Service information
+          headers: &rate
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Service" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/health:
+    get:
+      tags: [Service]
+      operationId: getHealth
+      summary: Health of the service and its dependencies
+      security: []
+      responses:
+        "200":
+          description: Running. `degraded` means GenLayer is currently unreachable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: The database is unavailable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /v1/policy:
+    get:
+      tags: [Service]
+      operationId: getPolicy
+      summary: The evaluation policy, read from the contract
+      security: []
+      responses:
+        "200":
+          description: Policy (cached for 5 minutes)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Upstream" }
+  /v1/openapi.yaml:
+    get:
+      tags: [Service]
+      operationId: getOpenApi
+      summary: This document
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3.1 document
+          content:
+            application/yaml:
+              schema: { type: string }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/reviews:
+    post:
+      tags: [Reviews]
+      operationId: prepareRegistration
+      summary: Prepare a review registration (submit_review)
+      description: |
+        Scope `reviews:write`. Registration is deterministic and uses no AI model. Nothing is sent to the
+        network until you submit the signed transaction. The review text is not stored by the API. Note that
+        once submitted, the text is **public and permanent on the network**.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterReview" }
+            example:
+              owner: "0x1111111111111111111111111111111111111111"
+              subject: Acme blender
+              text: "Works well. Use code SAVE20 at www.example.com before Friday!"
+              nonce: order-48213
+      responses:
+        "201": { $ref: "#/components/responses/Prepared" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/MediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Upstream" }
+  /v1/reviews/{reviewId}:
+    get:
+      tags: [Reviews]
+      operationId: getReview
+      summary: Read a review record and its findings (get_review)
+      description: |
+        Scope `reviews:read`. Records are public data on the network, so any valid key can read any record
+        it can name. There is no listing or search: the contract has none.
+      parameters:
+        - $ref: "#/components/parameters/ReviewId"
+        - name: finality
+          in: query
+          description: "`final` reads durable state. `latest` includes provisional state that an appeal can still change."
+          schema: { type: string, enum: [final, latest], default: final }
+      responses:
+        "200":
+          description: The record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Upstream" }
+  /v1/reviews/{reviewId}/evaluations:
+    post:
+      tags: [Reviews]
+      operationId: prepareEvaluation
+      summary: Prepare the AI evaluation (evaluate_review)
+      description: |
+        Scope `reviews:write`. No request body. The transaction must be signed by the record owner. Validators
+        run the contract's fixed prompt with their own models and must agree on the complete result.
+      parameters:
+        - $ref: "#/components/parameters/ReviewId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201": { $ref: "#/components/responses/Prepared" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Upstream" }
+  /v1/operations:
+    get:
+      tags: [Operations]
+      operationId: listOperations
+      summary: Your key's operations, newest first
+      description: Scope `reviews:read`. Returns stored state; fetch one operation to refresh it from the network.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: A page of operations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/operations/{operationId}:
+    get:
+      tags: [Operations]
+      operationId: getOperation
+      summary: Track an operation
+      description: Scope `reviews:read`. Refreshes from the network at most every 3 seconds. Poll every 5 seconds.
+      parameters:
+        - $ref: "#/components/parameters/OperationId"
+      responses:
+        "200":
+          description: Current state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/operations/{operationId}/submit:
+    post:
+      tags: [Operations]
+      operationId: submitOperation
+      summary: Submit the signed transaction
+      description: |
+        Scope `reviews:write`. The signature must be by the record owner over exactly the prepared `to`,
+        `data`, `value` and `chain_id`. You may change `nonce`, `gas` and `gas_price`. Sending the same signed
+        bytes again is safe.
+      parameters:
+        - $ref: "#/components/parameters/OperationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [signed_transaction]
+              properties:
+                signed_transaction:
+                  type: string
+                  pattern: "^0x[0-9a-fA-F]+$"
+      responses:
+        "202":
+          description: Accepted for tracking. This is not a consensus decision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/MediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Upstream" }
+  /v1/usage:
+    get:
+      tags: [Account]
+      operationId: getUsage
+      summary: Your key, its limits and 30 days of usage
+      description: Any valid key.
+      responses:
+        "200":
+          description: Usage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: "`Authorization: Bearer ta_test_...`. Keys are issued by the server operator."
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        8-128 characters. Scoped to your API key and kept 24 hours by default. The same key and body returns the
+        original operation (`Idempotent-Replayed: true`); a different body returns 422.
+      schema: { type: string, pattern: "^[A-Za-z0-9._:-]{8,128}$" }
+    ReviewId:
+      name: reviewId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^0x[0-9a-fA-F]{40}:[A-Za-z0-9_-]{1,64}$" }
+      example: "0x1111111111111111111111111111111111111111:order-48213"
+    OperationId:
+      name: operationId
+      in: path
+      required: true
+      schema: { type: string }
+      example: op_3f9a1c0b7d2e4a6c8b0d1e2f
+  headers:
+    RateLimitLimit: { description: Requests allowed per minute, schema: { type: integer } }
+    RateLimitRemaining: { description: Requests left in this window, schema: { type: integer } }
+    RateLimitReset: { description: Seconds until the window resets, schema: { type: integer } }
+  responses:
+    Prepared:
+      description: |
+        Operation created in `awaiting_signature`. A replayed idempotent request can return
+        `unsigned_transaction: null` if the operation was already submitted.
+      headers:
+        Location: { schema: { type: string } }
+        Idempotent-Replayed: { schema: { type: string } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Prepared" }
+    BadRequest: { description: invalid_request, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unauthorized: { description: "missing_api_key, invalid_api_key, revoked_api_key or expired_api_key", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Forbidden: { description: insufficient_scope, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    NotFound: { description: "not_found, review_not_found or operation_not_found", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Conflict: { description: "nonce_already_used, already_evaluated, operation_in_progress, request_in_progress, operation_not_submittable or operation_expired", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    TooLarge: { description: payload_too_large (32 KB), content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    MediaType: { description: unsupported_media_type, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Unprocessable: { description: "validation_failed, idempotency_key_reused, signature_mismatch or transaction_rejected", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    RateLimited:
+      description: rate_limit_exceeded
+      headers:
+        Retry-After: { description: Seconds to wait, schema: { type: integer } }
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+        RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Upstream: { description: upstream_unavailable. Safe to retry reads and preparations., content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      additionalProperties: false
+      required: [type, title, status, code, detail, request_id]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        request_id: { type: string }
+        operation_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    Service:
+      type: object
+      additionalProperties: false
+      required: [name, version, network, contract_address, documentation_url, openapi_url]
+      properties:
+        name: { type: string }
+        version: { type: string }
+        network:
+          type: object
+          required: [name, chain_id, environment]
+          properties:
+            name: { type: string }
+            chain_id: { type: integer }
+            environment: { type: string }
+        contract_address: { type: string }
+        documentation_url: { type: string }
+        openapi_url: { type: string }
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, checks]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        checks:
+          type: object
+          required: [database, genlayer]
+          properties:
+            database: { type: string, enum: [ok, unavailable] }
+            genlayer: { type: string, enum: [ok, unavailable] }
+    Policy:
+      type: object
+      additionalProperties: false
+      required: [policy_version, reason_codes, classifications, limits, notice]
+      properties:
+        policy_version: { type: string, examples: [RG-POLICY-1] }
+        reason_codes: { type: array, items: { type: string } }
+        classifications: { type: array, items: { type: string } }
+        limits:
+          type: object
+          additionalProperties: { type: integer }
+        notice: { type: string }
+    RegisterReview:
+      type: object
+      additionalProperties: false
+      required: [owner, subject, text]
+      properties:
+        owner:
+          type: string
+          pattern: "^0x[0-9a-fA-F]{40}$"
+          description: Address that will sign. It owns the record.
+        subject: { type: string, minLength: 3, maxLength: 120 }
+        text: { type: string, minLength: 1, maxLength: 2000, description: At most 4000 UTF-8 bytes. No invisible or bidirectional control characters. }
+        nonce: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: "Generated if omitted. Unique per owner, forever." }
+    UnsignedTransaction:
+      type: object
+      additionalProperties: false
+      required: [type, chain_id, to, data, value, nonce, gas, gas_price]
+      properties:
+        type: { type: string, enum: [legacy] }
+        chain_id: { type: integer, examples: [61999] }
+        to: { type: string }
+        data: { type: string }
+        value: { type: string, description: "Fee deposit in wei of test GEN (decimal string)." }
+        nonce: { type: integer }
+        gas: { type: string }
+        gas_price: { type: string }
+    Prepared:
+      type: object
+      additionalProperties: false
+      required: [operation, unsigned_transaction, fee, next_step]
+      properties:
+        operation: { $ref: "#/components/schemas/Operation" }
+        source_sha256: { type: string, description: SHA-256 of the UTF-8 review text (registration only). }
+        unsigned_transaction:
+          oneOf:
+            - { $ref: "#/components/schemas/UnsignedTransaction" }
+            - { type: "null" }
+        fee:
+          type: object
+          required: [deposit_wei, estimate_method]
+          properties:
+            deposit_wei: { type: string }
+            estimate_method: { type: string, enum: [simulation, default] }
+        next_step: { type: string }
+    Operation:
+      type: object
+      additionalProperties: false
+      required: [id, type, review_id, status, final, result_available, transaction_id, consensus_status, execution_result, error, created_at, submitted_at, updated_at, expires_at, status_url, explorer_url]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [register_review, evaluate_review] }
+        review_id: { type: string }
+        status:
+          type: string
+          enum: [awaiting_signature, submitting, submission_unknown, submitted, pending_decision, accepted, finalized, execution_failed, undetermined, canceled, expired]
+        final: { type: boolean, description: The network reports the transaction as FINALIZED. }
+        result_available: { type: boolean, description: The expected record was read back from the contract. }
+        transaction_id: { type: [string, "null"] }
+        consensus_status: { type: [string, "null"], description: Raw GenLayer status. }
+        execution_result: { type: [string, "null"] }
+        error:
+          oneOf:
+            - type: object
+              required: [code, message]
+              properties:
+                code: { type: string }
+                message: { type: string }
+            - { type: "null" }
+        created_at: { type: string, format: date-time }
+        submitted_at: { type: [string, "null"], format: date-time }
+        updated_at: { type: string, format: date-time }
+        expires_at: { type: [string, "null"], format: date-time }
+        status_url: { type: string }
+        explorer_url: { type: [string, "null"] }
+        stale: { type: boolean, description: Present when the network could not be reached and this is the last known state. }
+    OperationList:
+      type: object
+      additionalProperties: false
+      required: [data, next_cursor]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Operation" } }
+        next_cursor: { type: [string, "null"] }
+    Finding:
+      type: object
+      additionalProperties: false
+      required: [reason_code, start_offset, end_offset, quote]
+      properties:
+        reason_code: { type: string }
+        start_offset: { type: integer, description: "Unicode code points, not UTF-16 units." }
+        end_offset: { type: integer }
+        quote: { type: string, description: "Literal substring of the text." }
+    Review:
+      type: object
+      additionalProperties: false
+      required: [id, owner, nonce, subject, text, state, policy_version, assessment_state, classification, findings, source_sha256, result_hash, integrity, finality, provisional, notice]
+      properties:
+        id: { type: string }
+        owner: { type: string }
+        nonce: { type: string }
+        subject: { type: string }
+        text: { type: string }
+        state: { type: string, enum: [SUBMITTED, EVALUATED] }
+        policy_version: { type: string }
+        assessment_state: { type: [string, "null"], enum: [ASSESSABLE, INSUFFICIENT, null] }
+        classification: { type: [string, "null"], enum: [NO_CLEAR_SIGNAL, SUSPICIOUS_INDICATORS, INSUFFICIENT_CONTEXT, null] }
+        findings: { type: array, items: { $ref: "#/components/schemas/Finding" } }
+        source_sha256: { type: string }
+        result_hash: { type: [string, "null"] }
+        integrity:
+          type: object
+          description: Recomputed by this server over the returned data. Null until evaluated.
+          properties:
+            source_hash_matches: { type: boolean }
+            result_hash_matches: { type: [boolean, "null"] }
+            evidence_matches: { type: [boolean, "null"] }
+            classification_matches: { type: [boolean, "null"] }
+        finality: { type: string, enum: [final, latest] }
+        provisional: { type: boolean }
+        notice: { type: string }
+    Usage:
+      type: object
+      additionalProperties: false
+      required: [key, limits, usage]
+      properties:
+        key:
+          type: object
+          required: [id, name, environment, scopes, created_at, expires_at, last_used_at]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            environment: { type: string, enum: [test, live] }
+            scopes: { type: array, items: { type: string } }
+            created_at: { type: string }
+            expires_at: { type: [string, "null"] }
+            last_used_at: { type: [string, "null"] }
+        limits:
+          type: object
+          required: [read_per_minute, write_per_minute]
+          properties:
+            read_per_minute: { type: integer }
+            write_per_minute: { type: integer }
+        usage:
+          type: array
+          items:
+            type: object
+            required: [day, route, requests, errors]
+            properties:
+              day: { type: string }
+              route: { type: string }
+              requests: { type: integer }
+              errors: { type: integer }

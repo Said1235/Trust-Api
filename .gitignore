@@ -1,0 +1,16 @@
+node_modules/
+.next/
+next-env.d.ts
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+__pycache__/
+.DS_Store
+AGENTS.md
+CLAUDE.md
+.vercel/

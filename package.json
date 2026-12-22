@@ -1,0 +1,49 @@
+{
+  "name": "trust-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trust API: review examination backed by the ReviewGuard Intelligent Contract on GenLayer Studio",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "openapi:lint": "redocly lint openapi/openapi.yaml",
+    "keys": "tsx scripts/keys.ts",
+    "check": "npm run lint && npm run typecheck && npm test && npm run openapi:lint && npm run build",
+    "e2e:glsim": "bash tests/e2e/run.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@libsql/client": "^0.18.0",
+    "@scalar/api-reference-react": "^0.9.107",
+    "genlayer-js": "^2.0.0",
+    "marked": "^18.4.2",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "viem": "^2.58.15"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.98.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

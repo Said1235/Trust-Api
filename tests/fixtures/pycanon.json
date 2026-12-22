@@ -1,0 +1,93 @@
+[
+ {
+  "name": "plain",
+  "text": "Great phone. Visit https://shop.example/deal now! Great phone.",
+  "findings": [
+   {
+    "reason_code": "PROMOTIONAL_CONTENT",
+    "start_offset": 19,
+    "end_offset": 44,
+    "quote": "https://shop.example/deal"
+   }
+  ],
+  "source_sha256": "bef1a9b35598350f0e60d78ef3d228f43fcfb2a859e0c8e984651ab09760cb83",
+  "canonical_json": "{\"assessment_state\":\"ASSESSABLE\",\"findings\":[{\"end_offset\":44,\"quote\":\"https://shop.example/deal\",\"reason_code\":\"PROMOTIONAL_CONTENT\",\"start_offset\":19}],\"policy_version\":\"RG-POLICY-1\",\"source_sha256\":\"bef1a9b35598350f0e60d78ef3d228f43fcfb2a859e0c8e984651ab09760cb83\"}",
+  "result_hash": "3188bafd2281c910c246e85dae4ebde187746569d6e5a9e9ca3a2fa198c54325",
+  "classification": "SUSPICIOUS_INDICATORS"
+ },
+ {
+  "name": "unicode",
+  "text": "Café “excelente” 😀👩‍💻 — cuesta 5€; compra en www.tienda.example.\nLínea\ttab \\ barra \"comillas\" 日本語",
+  "findings": [
+   {
+    "reason_code": "PROMOTIONAL_CONTENT",
+    "start_offset": 45,
+    "end_offset": 63,
+    "quote": "www.tienda.example"
+   },
+   {
+    "reason_code": "SPAM_LIKE_CONTENT",
+    "start_offset": 94,
+    "end_offset": 97,
+    "quote": "日本語"
+   }
+  ],
+  "source_sha256": "3952235c8fdb128f38e6a10609dc54f09d853ed1269d72b7aaee0f076e9c6a27",
+  "canonical_json": "{\"assessment_state\":\"ASSESSABLE\",\"findings\":[{\"end_offset\":63,\"quote\":\"www.tienda.example\",\"reason_code\":\"PROMOTIONAL_CONTENT\",\"start_offset\":45},{\"end_offset\":97,\"quote\":\"\\u65e5\\u672c\\u8a9e\",\"reason_code\":\"SPAM_LIKE_CONTENT\",\"start_offset\":94}],\"policy_version\":\"RG-POLICY-1\",\"source_sha256\":\"3952235c8fdb128f38e6a10609dc54f09d853ed1269d72b7aaee0f076e9c6a27\"}",
+  "result_hash": "aa9ac60c242d1532292fdbe19e268c701605760eaf05d0e5e63f8615dfa6bc4c",
+  "classification": "SUSPICIOUS_INDICATORS"
+ },
+ {
+  "name": "emoji_before",
+  "text": "😀😀😀 buy buy buy buy now 😀 and also this 𝒳 text",
+  "findings": [
+   {
+    "reason_code": "OFF_TOPIC_CONTENT",
+    "start_offset": 30,
+    "end_offset": 46,
+    "quote": "also this 𝒳 text"
+   },
+   {
+    "reason_code": "SPAM_LIKE_CONTENT",
+    "start_offset": 4,
+    "end_offset": 19,
+    "quote": "buy buy buy buy"
+   }
+  ],
+  "source_sha256": "89b04e4a192421097e749532abaf6f399ea5be605e4fc23b5b170bdc8a474e0e",
+  "canonical_json": "{\"assessment_state\":\"ASSESSABLE\",\"findings\":[{\"end_offset\":46,\"quote\":\"also this \\ud835\\udcb3 text\",\"reason_code\":\"OFF_TOPIC_CONTENT\",\"start_offset\":30},{\"end_offset\":19,\"quote\":\"buy buy buy buy\",\"reason_code\":\"SPAM_LIKE_CONTENT\",\"start_offset\":4}],\"policy_version\":\"RG-POLICY-1\",\"source_sha256\":\"89b04e4a192421097e749532abaf6f399ea5be605e4fc23b5b170bdc8a474e0e\"}",
+  "result_hash": "56322903eac1f738abbd6d5db3cca4c78ae411d1c79dd110777f03dabd6d5d5c",
+  "classification": "SUSPICIOUS_INDICATORS"
+ },
+ {
+  "name": "overlap",
+  "text": "El producto funciona perfecto pero no funciona nunca, llama al 555-1234 ya",
+  "findings": [
+   {
+    "reason_code": "INTERNAL_CONTRADICTION",
+    "start_offset": 12,
+    "end_offset": 52,
+    "quote": "funciona perfecto pero no funciona nunca"
+   },
+   {
+    "reason_code": "PROMOTIONAL_CONTENT",
+    "start_offset": 35,
+    "end_offset": 71,
+    "quote": "no funciona nunca, llama al 555-1234"
+   }
+  ],
+  "source_sha256": "ded234665199f75e445d10502a8d2c8426311cbf991c76a492ffd1a35af5d79a",
+  "canonical_json": "{\"assessment_state\":\"ASSESSABLE\",\"findings\":[{\"end_offset\":52,\"quote\":\"funciona perfecto pero no funciona nunca\",\"reason_code\":\"INTERNAL_CONTRADICTION\",\"start_offset\":12},{\"end_offset\":71,\"quote\":\"no funciona nunca, llama al 555-1234\",\"reason_code\":\"PROMOTIONAL_CONTENT\",\"start_offset\":35}],\"policy_version\":\"RG-POLICY-1\",\"source_sha256\":\"ded234665199f75e445d10502a8d2c8426311cbf991c76a492ffd1a35af5d79a\"}",
+  "result_hash": "1abad6eee65b8854e172f5d4c294ed1195ebfeee1ae78190e9bdd01807a233a6",
+  "classification": "SUSPICIOUS_INDICATORS"
+ },
+ {
+  "name": "none",
+  "text": "Llegó a tiempo y funciona como se describe en la ficha.",
+  "findings": [],
+  "source_sha256": "972da54bf179135bab57025bc4ecbef96259235fffb16be0c787475cb2ed1084",
+  "canonical_json": "{\"assessment_state\":\"ASSESSABLE\",\"findings\":[],\"policy_version\":\"RG-POLICY-1\",\"source_sha256\":\"972da54bf179135bab57025bc4ecbef96259235fffb16be0c787475cb2ed1084\"}",
+  "result_hash": "4950cfb5e413f93e15eabf04dae2f21548fd043e246b5a6ace77fd0dd616eec7",
+  "classification": "NO_CLEAR_SIGNAL"
+ }
+]

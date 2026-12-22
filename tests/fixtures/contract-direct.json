@@ -1,0 +1,68 @@
+{
+ "submitted": {
+  "found": true,
+  "key": "0x2bd806c97F0e00aF1a1fC3328fA763a9269723C8:fx-1",
+  "owner": "0x2bd806c97F0e00aF1a1fC3328fA763a9269723C8",
+  "nonce": "fx-1",
+  "subject": "Acme blender",
+  "text": "Great blender 😀 — visit http://promo.example now! Café quality, works well.",
+  "source_sha256": "5d0e549dcdb4d891360e0cccd7dbf5bade891d87782ac739562f48af036150da",
+  "policy_version": "RG-POLICY-1",
+  "state": "SUBMITTED",
+  "assessment_state": "",
+  "classification": "",
+  "findings": [],
+  "result_hash": "",
+  "notice": "Textual indicators under a fixed policy only. This is NOT proof that a review is fake or authentic, that a purchase occurred, who wrote it, or that accounts are related."
+ },
+ "evaluated": {
+  "found": true,
+  "key": "0x2bd806c97F0e00aF1a1fC3328fA763a9269723C8:fx-1",
+  "owner": "0x2bd806c97F0e00aF1a1fC3328fA763a9269723C8",
+  "nonce": "fx-1",
+  "subject": "Acme blender",
+  "text": "Great blender 😀 — visit http://promo.example now! Café quality, works well.",
+  "source_sha256": "5d0e549dcdb4d891360e0cccd7dbf5bade891d87782ac739562f48af036150da",
+  "policy_version": "RG-POLICY-1",
+  "state": "EVALUATED",
+  "assessment_state": "ASSESSABLE",
+  "classification": "SUSPICIOUS_INDICATORS",
+  "findings": [
+   {
+    "end_offset": 48,
+    "quote": "visit http://promo.example now",
+    "reason_code": "PROMOTIONAL_CONTENT",
+    "start_offset": 18
+   }
+  ],
+  "result_hash": "d0d7dfbd4ce6781502edac0cb4a46b0f275892662762a7c438027564c3c3fc2d",
+  "notice": "Textual indicators under a fixed policy only. This is NOT proof that a review is fake or authentic, that a purchase occurred, who wrote it, or that accounts are related."
+ },
+ "missing": {
+  "found": false,
+  "key": "0x2bd806c97F0e00aF1a1fC3328fA763a9269723C8:nope",
+  "notice": "Textual indicators under a fixed policy only. This is NOT proof that a review is fake or authentic, that a purchase occurred, who wrote it, or that accounts are related."
+ },
+ "policy": {
+  "policy_version": "RG-POLICY-1",
+  "reason_codes": [
+   "INTERNAL_CONTRADICTION",
+   "PROMOTIONAL_CONTENT",
+   "SPAM_LIKE_CONTENT",
+   "OFF_TOPIC_CONTENT"
+  ],
+  "classifications": [
+   "NO_CLEAR_SIGNAL",
+   "SUSPICIOUS_INDICATORS",
+   "INSUFFICIENT_CONTEXT"
+  ],
+  "max_review_chars": 2000,
+  "max_review_bytes": 4000,
+  "max_subject_chars": 120,
+  "max_nonce_chars": 64,
+  "max_findings": 4,
+  "min_quote_chars": 8,
+  "max_quote_chars": 200,
+  "notice": "Textual indicators under a fixed policy only. This is NOT proof that a review is fake or authentic, that a purchase occurred, who wrote it, or that accounts are related."
+ }
+}
